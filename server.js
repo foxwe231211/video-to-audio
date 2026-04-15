@@ -12,6 +12,11 @@ const app = express();
 app.use(cors());
 app.use(express.static("public"));
 
+// إنشاء فولدر uploads لو مش موجود
+if (!fs.existsSync("uploads")) {
+    fs.mkdirSync("uploads");
+}
+
 // رفع الملفات
 const upload = multer({ dest: "uploads/" });
 
@@ -34,13 +39,13 @@ app.post("/convert", upload.single("video"), (req, res) => {
             });
         })
         .on("error", (err) => {
-            console.log(err);
+            console.log("FFmpeg error:", err);
             res.status(500).send("Conversion error");
         })
         .save(outputPath);
 });
 
-// تشغيل السيرفر
-app.listen(3000, () => {
-    console.log("شغال على http://localhost:3000");
+// تشغيل السيرفر (مهم جدًا لـ Railway)
+app.listen(process.env.PORT || 3000, () => {
+    console.log("server running on port", process.env.PORT || 3000);
 });
