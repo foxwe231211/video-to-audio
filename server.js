@@ -11,14 +11,16 @@ const app = express();
 
 app.use(cors());
 app.use(express.static("public"));
+app.use(express.json());
 
-// إنشاء فولدر uploads لو مش موجود
-if (!fs.existsSync("uploads")) {
-    fs.mkdirSync("uploads");
+// إنشاء فولدر uploads
+const uploadDir = path.join(__dirname, "uploads");
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir);
 }
 
 // رفع الملفات
-const upload = multer({ dest: "uploads/" });
+const upload = multer({ dest: uploadDir });
 
 // تحويل فيديو → صوت
 app.post("/convert", upload.single("video"), (req, res) => {
@@ -28,24 +30,28 @@ app.post("/convert", upload.single("video"), (req, res) => {
 
     const inputPath = req.file.path;
     const outputName = Date.now() + ".mp3";
-    const outputPath = path.join("uploads", outputName);
+    const outputPath = path.join(uploadDir, outputName);
 
     ffmpeg(inputPath)
         .toFormat("mp3")
         .on("end", () => {
-            res.download(outputPath, () => {
-                fs.unlinkSync(inputPath);
-                fs.unlinkSync(outputPath);
+            // إرسال الملف مباشرة
+            res.sendFile(outputPath, (err) => {
+                // تنظيف الملفات بعد الإرسال
+                fs.unlink(inputPath, () => {});
+                fs.unlink(outputPath, () => {});
             });
         })
         .on("error", (err) => {
             console.log("FFmpeg error:", err);
+            fs.unlink(inputPath, () => {});
             res.status(500).send("Conversion error");
         })
         .save(outputPath);
 });
 
-// تشغيل السيرفر (مهم جدًا لـ Railway)
-app.listen(process.env.PORT || 3000, () => {
-    console.log("server running on port", process.env.PORT || 3000);
+// تشغيل السيرفر
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+    console.log("server running on port", PORT);
 });
